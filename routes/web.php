@@ -37,6 +37,13 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::get('/pemecahan-dana', [AdminPlatformWorkspaceController::class, 'fundSplits'])->name('fund-splits');
     Route::patch('/pemecahan-dana/{sellerOrder}/selesai', [AdminPlatformWorkspaceController::class, 'settleSplit'])->name('fund-splits.settle');
     Route::get('/pengguna', [AdminPlatformWorkspaceController::class, 'users'])->name('users');
+
+     // Tambahan fitur: Komisi, Audit Transaksi, Setuju & Tolak Toko
+    Route::get('/komisi', [AdminPlatformWorkspaceController::class, 'commissions'])->name('commissions');
+    Route::post('/komisi', [AdminPlatformWorkspaceController::class, 'storeCommission'])->name('commissions.store');
+    Route::get('/audit-transaksi', [AdminPlatformWorkspaceController::class, 'auditTransactions'])->name('audit-transactions');
+    Route::patch('/tenant/{tenant}/setujui', [AdminPlatformWorkspaceController::class, 'approveTenant'])->name('tenants.approve');
+    Route::patch('/tenant/{tenant}/tolak', [AdminPlatformWorkspaceController::class, 'rejectTenant'])->name('tenants.reject');
 });
 
 Route::view('dashboard', 'dashboard')

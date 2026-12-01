@@ -13,6 +13,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Services\CommissionService;
 
 class PaymentController extends Controller
 {
@@ -57,24 +58,25 @@ class PaymentController extends Controller
                 }
                 $linesByTenant[$line->tenantId][] = $line;
             }
-
-            foreach ($linesByTenant as $tenantId => $tenantLines) {
+                        foreach ($linesByTenant as $tenantId => $tenantLines) {
                 $subtotalBuku = collect($tenantLines)->sum(fn ($line) => $line->lineTotal);
-                $komisiRate = 0.0500;
-                $komisiPlatform = (int) round($subtotalBuku * $komisiRate);
-                $pendapatanTenant = $subtotalBuku - $komisiPlatform;
+                $komisiData = app(CommissionService::class)->calculate((int) $tenantId, (int) $subtotalBuku);
+
+                            $subtotalBuku = collect($tenantLines)->sum(fn ($line) => $line->lineTotal);
+                $komisiData = app(CommissionService::class)->calculate((int) $tenantId, (int) $subtotalBuku);
 
                 $hasPhysical = collect($tenantLines)->contains(fn ($line) => $line->format !== 'ebook');
 
                 $sellerOrder = SellerOrder::create([
                     'order_id' => $order->id,
                     'tenant_id' => $tenantId,
+                    'commission_scheme_id' => $komisiData['commission_scheme_id'],
                     'metode_pemenuhan' => $hasPhysical ? 'kurir' : 'digital',
                     'subtotal_buku' => $subtotalBuku,
                     'ongkos_kirim' => 0,
-                    'komisi_rate_snapshot' => $komisiRate,
-                    'komisi_platform' => $komisiPlatform,
-                    'pendapatan_tenant' => $pendapatanTenant,
+                    'komisi_rate_snapshot' => $komisiData['komisi_rate_snapshot'],
+                    'komisi_platform' => $komisiData['komisi_platform'],
+                    'pendapatan_tenant' => $komisiData['pendapatan_tenant'],
                     'status_pesanan' => 'pending',
                 ]);
 

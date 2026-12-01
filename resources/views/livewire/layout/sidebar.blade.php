@@ -25,8 +25,8 @@ new class extends Component
         $menu = [
             ['Dasbor', route('dashboard'), 'M3 11 12 3l9 8v10H3z'],
             ['Toko Mitra (Tenant)', '#', 'M3 9l2-5h14l2 5M4 9v11h16V9M9 20v-6h6v6'],
-            ['Komisi', '#', 'M19 5 5 19M7 7m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
-            ['Audit Transaksi', '#', 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'],
+            ['Komisi', route('admin.commissions'), 'M19 5 5 19M7 7m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
+            ['Audit Transaksi', route('admin.audit-transactions'), 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'],
             ['Pemecahan Dana', route('admin.fund-splits'), 'M3 7h16a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2zM3 7V5a2 2 0 0 1 2-2h12M16 14h2'],
             ['Pengguna', route('admin.users'), 'M9 8m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M2 20c0-3.5 3-6 7-6s7 2.5 7 6'],
         ];
