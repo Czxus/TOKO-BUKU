@@ -1,7 +1,9 @@
 <?php
 
-use App\Http\Controllers\BookController; 
-use App\Http\Controllers\PaymentController; // <-- TAMBAHKAN IMPORT INI DI BAGIAN ATAS
+use App\Http\Controllers\AdminPlatformWorkspaceController;
+use App\Http\Controllers\BookController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\SellerWorkspaceController;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
@@ -20,6 +22,21 @@ Volt::route('keranjang', 'pages.cart.index')
 Route::middleware(['auth'])->group(function () {
     Route::post('/payments/store', [PaymentController::class, 'store'])->name('payment.store');
     Route::get('/payment/{payment}', [PaymentController::class, 'show'])->name('payment.show');
+    Route::post('/payment/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payment.confirm');
+});
+
+// === RUTE WORKSPACE SELLER (PESANAN & LAPORAN PENJUALAN REAL-TIME) ===
+Route::middleware(['auth'])->prefix('seller')->name('seller.')->group(function () {
+    Route::get('/pesanan', [SellerWorkspaceController::class, 'orders'])->name('orders');
+    Route::patch('/pesanan/{sellerOrder}/status', [SellerWorkspaceController::class, 'updateOrderStatus'])->name('orders.status');
+    Route::get('/laporan-penjualan', [SellerWorkspaceController::class, 'salesReport'])->name('reports');
+});
+
+// === RUTE ADMIN PLATFORM (PEMECAHAN DANA & PENGGUNA / SELLER ADMIN) ===
+Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/pemecahan-dana', [AdminPlatformWorkspaceController::class, 'fundSplits'])->name('fund-splits');
+    Route::patch('/pemecahan-dana/{sellerOrder}/selesai', [AdminPlatformWorkspaceController::class, 'settleSplit'])->name('fund-splits.settle');
+    Route::get('/pengguna', [AdminPlatformWorkspaceController::class, 'users'])->name('users');
 });
 
 Route::view('dashboard', 'dashboard')

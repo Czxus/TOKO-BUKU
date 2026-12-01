@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Book;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Scopes\TenantScope;
+use App\Models\SellerOrder;
+use App\Models\SellerOrderItem;
 use App\Modules\Ordering\Services\CartService;
-use Illuminate\Http\Request;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class PaymentController extends Controller
 {
     public function show(Payment $payment)
     {
-        $payment->load('order');
+        $payment->load(['order.sellerOrders.items', 'order.sellerOrders.tenant']);
         return view('payments.show', compact('payment'));
     }
 
@@ -31,38 +36,104 @@ class PaymentController extends Controller
             return redirect()->route('keranjang')->with('error', 'Keranjang kosong atau memiliki item bermasalah.');
         }
 
-        $now = Carbon::now();
-        $batasPembayaran = $now->copy()->addMinutes(30);
-        
-        // 1. Buat record Order sesuai kolom yang ada di database Anda
-        $order = Order::create([
-            'user_id' => $user->id,
-            'nomor_nota' => 'NOTA-' . strtoupper(uniqid()),
-            'checkout_key' => bin2hex(random_bytes(16)),
-            'biaya_layanan' => $cartView->serviceFeeAmount ?? 0,
-            'total_tagihan' => $cartView->grandTotal(),
-            'status_pembayaran' => 'menunggu',
-            'batas_pembayaran' => $batasPembayaran,
-        ]);
+        $payment = DB::transaction(function () use ($request, $user, $cartView) {
+            $now = Carbon::now();
+            $batasPembayaran = $now->copy()->addMinutes(30);
 
-        // 2. Petakan pilihan metode pembayaran form ('qris' / 'bank_transfer') 
-        // ke nilai ENUM di database payments ('qris' atau 'cash')
-        $dbPaymentMethod = ($request->payment_method === 'qris') ? 'qris' : 'cash';
+            $order = Order::create([
+                'user_id' => $user->id,
+                'nomor_nota' => 'INV-' . $now->format('md') . '-' . strtoupper(substr(uniqid(), -4)),
+                'checkout_key' => bin2hex(random_bytes(16)),
+                'biaya_layanan' => $cartView->serviceFeeAmount ?? 0,
+                'total_tagihan' => $cartView->grandTotal(),
+                'status_pembayaran' => 'menunggu',
+                'batas_pembayaran' => $batasPembayaran,
+            ]);
 
-        // 3. Buat record Payment sesuai kolom wajib di database Anda
-        $payment = Payment::create([
-            'order_id' => $order->id,
-            'payment_method' => $dbPaymentMethod,
-            'jumlah_bayar' => $cartView->grandTotal(),
-            'idempotency_key' => bin2hex(random_bytes(16)),
-            'status' => 'pending',
-            'expires_at' => $batasPembayaran,
-        ]);
+            $linesByTenant = [];
+            foreach ($cartView->lines as $line) {
+                if (! $line->available) {
+                    continue;
+                }
+                $linesByTenant[$line->tenantId][] = $line;
+            }
 
-        // Kosongkan keranjang setelah pesanan dibuat
+            foreach ($linesByTenant as $tenantId => $tenantLines) {
+                $subtotalBuku = collect($tenantLines)->sum(fn ($line) => $line->lineTotal);
+                $komisiRate = 0.0500;
+                $komisiPlatform = (int) round($subtotalBuku * $komisiRate);
+                $pendapatanTenant = $subtotalBuku - $komisiPlatform;
+
+                $hasPhysical = collect($tenantLines)->contains(fn ($line) => $line->format !== 'ebook');
+
+                $sellerOrder = SellerOrder::create([
+                    'order_id' => $order->id,
+                    'tenant_id' => $tenantId,
+                    'metode_pemenuhan' => $hasPhysical ? 'kurir' : 'digital',
+                    'subtotal_buku' => $subtotalBuku,
+                    'ongkos_kirim' => 0,
+                    'komisi_rate_snapshot' => $komisiRate,
+                    'komisi_platform' => $komisiPlatform,
+                    'pendapatan_tenant' => $pendapatanTenant,
+                    'status_pesanan' => 'pending',
+                ]);
+
+                foreach ($tenantLines as $line) {
+                    SellerOrderItem::create([
+                        'seller_order_id' => $sellerOrder->id,
+                        'book_id' => $line->bookId,
+                        'judul_snapshot' => $line->title,
+                        'jumlah' => $line->quantity,
+                        'harga_satuan' => $line->unitPrice,
+                    ]);
+                }
+            }
+
+            $dbPaymentMethod = ($request->payment_method === 'qris') ? 'qris' : 'cash';
+
+            return Payment::create([
+                'order_id' => $order->id,
+                'payment_method' => $dbPaymentMethod,
+                'jumlah_bayar' => $cartView->grandTotal(),
+                'idempotency_key' => bin2hex(random_bytes(16)),
+                'status' => 'pending',
+                'expires_at' => $batasPembayaran,
+            ]);
+        });
+
         $cartService->clear($user);
 
-        // Arahkan ke halaman instruksi pembayaran
         return redirect()->route('payment.show', $payment->id);
+    }
+
+    public function confirm(Payment $payment)
+    {
+        if ($payment->status === 'settled' || $payment->order?->status_pembayaran === 'lunas') {
+            return back()->with('info', 'Pembayaran ini sudah lunas.');
+        }
+
+        DB::transaction(function () use ($payment) {
+            $payment->update([
+                'status' => 'settled',
+                'payment_time' => Carbon::now(),
+                'confirmed_by' => Auth::id(),
+            ]);
+
+            $order = $payment->order;
+            $order->update([
+                'status_pembayaran' => 'lunas',
+            ]);
+
+            foreach ($order->sellerOrders as $sellerOrder) {
+                foreach ($sellerOrder->items as $item) {
+                    $book = Book::withoutGlobalScope(TenantScope::class)->find($item->book_id);
+                    if ($book && $book->format_buku !== 'ebook') {
+                        $book->decrement('stok', $item->jumlah);
+                    }
+                }
+            }
+        });
+
+        return back()->with('success', 'Pembayaran berhasil dikonfirmasi! Pesanan & laporan penjualan toko telah diperbarui.');
     }
 }

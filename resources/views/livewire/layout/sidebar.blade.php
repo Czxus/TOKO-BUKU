@@ -27,17 +27,18 @@ new class extends Component
             ['Toko Mitra (Tenant)', '#', 'M3 9l2-5h14l2 5M4 9v11h16V9M9 20v-6h6v6'],
             ['Komisi', '#', 'M19 5 5 19M7 7m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
             ['Audit Transaksi', '#', 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'],
-            ['Pemecahan Dana', '#', 'M3 7h16a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2zM3 7V5a2 2 0 0 1 2-2h12M16 14h2'],
-            ['Pengguna', '#', 'M9 8m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M2 20c0-3.5 3-6 7-6s7 2.5 7 6'],
+            ['Pemecahan Dana', route('admin.fund-splits'), 'M3 7h16a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2zM3 7V5a2 2 0 0 1 2-2h12M16 14h2'],
+            ['Pengguna', route('admin.users'), 'M9 8m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M2 20c0-3.5 3-6 7-6s7 2.5 7 6'],
         ];
     } elseif ($user->isSellerAdmin()) {
         $peran = 'Penjual';
+        $bukuUrl = $user->tenant ? route('tenant.books', $user->tenant->domain_slug) : '#';
         $menu = [
             ['Dasbor', route('dashboard'), 'M3 11 12 3l9 8v10H3z'],
-            ['Buku & Stok', '#', 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5'],
-            ['Pesanan', '#', 'M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8'],
+            ['Buku & Stok', $bukuUrl, 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5'],
+            ['Pesanan', route('seller.orders'), 'M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8'],
             ['Pratinjau & E-book', '#', 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0'],
-            ['Laporan Penjualan', '#', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+            ['Laporan Penjualan', route('seller.reports'), 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
             ['Pengaturan Toko', '#', 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2v3M12 19v3M2 12h3M19 12h3'],
         ];
     } else {
@@ -72,7 +73,9 @@ new class extends Component
 
         <nav class="flex flex-col gap-1">
             @foreach ($menu as [$label, $url, $ikon])
-                @php $aktif = $url !== '#' && url()->current() === $url; @endphp
+                @php
+                    $aktif = $url !== '#' && (url()->current() === $url || str_starts_with(url()->current(), $url . '/'));
+                @endphp
                 <a href="{{ $url }}" @if ($url !== '#') wire:navigate @endif
                    class="flex items-center gap-3 rounded-lg px-3 h-11 text-sm font-medium {{ $aktif ? 'bg-krem text-hijau font-semibold' : 'text-[#D5E3DF] hover:bg-hijau-tua' }}">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $ikon }}"/></svg>

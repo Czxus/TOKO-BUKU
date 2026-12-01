@@ -2,19 +2,29 @@
 
 namespace App\Models;
 
-use Database\Factories\SellerOrderFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Sub-pesanan per toko; menyimpan snapshot komisi (historis, tidak berubah). */
 class SellerOrder extends Model
 {
-    /** @use HasFactory<SellerOrderFactory> */
     use HasFactory;
 
-    protected $fillable = ['kurir', 'nomor_resi'];
+    protected $fillable = [
+        'order_id',
+        'tenant_id',
+        'commission_scheme_id',
+        'metode_pemenuhan',
+        'kurir',
+        'subtotal_buku',
+        'ongkos_kirim',
+        'komisi_rate_snapshot',
+        'komisi_platform',
+        'pendapatan_tenant',
+        'nomor_resi',
+        'status_pesanan',
+    ];
 
     protected function casts(): array
     {
@@ -27,25 +37,21 @@ class SellerOrder extends Model
         ];
     }
 
-    /** @return BelongsTo<Order, $this> */
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
     }
 
-    /** @return BelongsTo<Tenant, $this> */
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
     }
 
-    /** @return BelongsTo<CommissionScheme, $this> */
     public function commissionScheme(): BelongsTo
     {
         return $this->belongsTo(CommissionScheme::class);
     }
 
-    /** @return HasMany<SellerOrderItem, $this> */
     public function items(): HasMany
     {
         return $this->hasMany(SellerOrderItem::class);
