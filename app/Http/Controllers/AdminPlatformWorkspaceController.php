@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SellerOrder;
 use App\Models\Tenant;
+use App\Models\TenantBalance;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -348,53 +349,152 @@ class AdminPlatformWorkspaceController extends Controller
     }
 
     /**
-     * Setujui pendaftaran toko baru (ubah status tenant menjadi active)
+     * Halaman Toko Mitra: daftar pendaftaran & toko beserta tombol setujui/tolak.
+     * Pemetaan status: inactive = menunggu, active = disetujui, suspended = ditolak.
+     */
+    public function tenants(Request $request): View
+    {
+        abort_unless($request->user()?->isAdminPlatform(), 403);
+
+        $statusMap = ['menunggu' => 'inactive', 'aktif' => 'active', 'ditolak' => 'suspended'];
+
+        $statusFilter = (string) $request->query('status', 'menunggu');
+        if ($statusFilter !== 'semua' && ! isset($statusMap[$statusFilter])) {
+            $statusFilter = 'menunggu';
+        }
+
+        $search = trim((string) $request->query('q', ''));
+
+        $query = Tenant::query()->with(['users', 'reviewer'])->latest();
+
+        if ($statusFilter !== 'semua') {
+            $query->where('status', $statusMap[$statusFilter]);
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('nama_toko', 'like', '%'.$search.'%')
+                    ->orWhere('domain_slug', 'like', '%'.$search.'%')
+                    ->orWhere('kontak', 'like', '%'.$search.'%')
+                    ->orWhereHas('users', function ($uq) use ($search): void {
+                        $uq->where('name', 'like', '%'.$search.'%')
+                            ->orWhere('email', 'like', '%'.$search.'%');
+                    });
+            });
+        }
+
+        $tenants = $query->paginate(10)->withQueryString();
+
+        $jumlahMenunggu = Tenant::query()->where('status', 'inactive')->count();
+        $jumlahAktif = Tenant::query()->where('status', 'active')->count();
+        $jumlahDitolak = Tenant::query()->where('status', 'suspended')->count();
+
+        return view('admin.tenants', compact(
+            'tenants',
+            'statusFilter',
+            'search',
+            'jumlahMenunggu',
+            'jumlahAktif',
+            'jumlahDitolak'
+        ));
+    }
+
+    /**
+     * Setujui pendaftaran toko baru (inactive/suspended -> active) dan siapkan saldo toko.
      */
     public function approveTenant(Request $request, Tenant $tenant, AuditLogger $auditLogger): RedirectResponse
     {
         abort_unless($request->user()?->isAdminPlatform(), 403);
 
-        $before = ['status' => $tenant->status];
+        $berhasil = DB::transaction(function () use ($request, $tenant, $auditLogger): bool {
+            $terkini = Tenant::query()->lockForUpdate()->findOrFail($tenant->id);
 
-        $tenant->update([
-            'status' => 'active',
-        ]);
+            if ($terkini->isActive()) {
+                return false;
+            }
 
-        $auditLogger->record(
-            entity: 'tenant',
-            entityId: $tenant->id,
-            action: 'approved',
-            before: $before,
-            after: ['status' => 'active'],
-            tenantId: $tenant->id,
-        );
+            $before = ['status' => $terkini->status];
+
+            $terkini->forceFill([
+                'status' => 'active',
+                'ditinjau_oleh' => $request->user()->id,
+                'ditinjau_pada' => now(),
+                'catatan_penolakan' => null,
+            ])->save();
+
+            if (! TenantBalance::query()->where('tenant_id', $terkini->id)->exists()) {
+                (new TenantBalance)->forceFill([
+                    'tenant_id' => $terkini->id,
+                    'saldo_tersedia' => 0,
+                    'saldo_tertahan' => 0,
+                ])->save();
+            }
+
+            $auditLogger->record(
+                entity: 'tenant',
+                entityId: $terkini->id,
+                action: 'approved',
+                before: $before,
+                after: ['status' => 'active'],
+                tenantId: $terkini->id,
+            );
+
+            return true;
+        });
+
+        if (! $berhasil) {
+            return back()->with('error', "Toko \"{$tenant->nama_toko}\" sudah aktif.");
+        }
 
         return back()->with('success', "Toko \"{$tenant->nama_toko}\" telah disetujui dan sekarang aktif.");
     }
 
     /**
-     * Tolak pendaftaran toko baru (ubah status tenant menjadi suspended)
+     * Tolak pendaftaran toko baru (inactive -> suspended) beserta alasan penolakan.
      */
     public function rejectTenant(Request $request, Tenant $tenant, AuditLogger $auditLogger): RedirectResponse
     {
         abort_unless($request->user()?->isAdminPlatform(), 403);
 
-        $before = ['status' => $tenant->status];
-
-        $tenant->update([
-            'status' => 'suspended',
+        $validated = $request->validateWithBag('reject', [
+            'alasan' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'alasan.required' => 'Alasan penolakan wajib diisi agar calon mitra tahu apa yang perlu diperbaiki.',
+            'alasan.min' => 'Alasan penolakan minimal 5 karakter.',
+            'alasan.max' => 'Alasan penolakan maksimal 500 karakter.',
         ]);
 
-        $auditLogger->record(
-            entity: 'tenant',
-            entityId: $tenant->id,
-            action: 'rejected',
-            before: $before,
-            after: ['status' => 'suspended'],
-            tenantId: $tenant->id,
-        );
+        $berhasil = DB::transaction(function () use ($request, $tenant, $auditLogger, $validated): bool {
+            $terkini = Tenant::query()->lockForUpdate()->findOrFail($tenant->id);
+
+            if (! $terkini->isPending()) {
+                return false;
+            }
+
+            $terkini->forceFill([
+                'status' => 'suspended',
+                'ditinjau_oleh' => $request->user()->id,
+                'ditinjau_pada' => now(),
+                'catatan_penolakan' => $validated['alasan'],
+            ])->save();
+
+            $auditLogger->record(
+                entity: 'tenant',
+                entityId: $terkini->id,
+                action: 'rejected',
+                before: ['status' => 'inactive'],
+                after: ['status' => 'suspended'],
+                tenantId: $terkini->id,
+                metadata: ['alasan' => $validated['alasan']],
+            );
+
+            return true;
+        });
+
+        if (! $berhasil) {
+            return back()->with('error', "Pendaftaran toko \"{$tenant->nama_toko}\" sudah ditinjau sebelumnya.");
+        }
 
         return back()->with('success', "Pendaftaran toko \"{$tenant->nama_toko}\" telah ditolak.");
     }
 }
-

@@ -27,6 +27,11 @@ class TenantFactory extends Factory
         ];
     }
 
+    public function pending(): static
+    {
+        return $this->state(['status' => 'inactive']);
+    }
+
     public function suspended(): static
     {
         return $this->state(['status' => 'suspended']);

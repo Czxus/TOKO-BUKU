@@ -66,5 +66,8 @@ new #[Layout('layouts.guest')] class extends Component
         Belum punya akun?
         <a href="{{ route('register') }}" wire:navigate class="font-semibold text-hijau hover:underline">Daftar sebagai pembeli</a>
     </p>
-    <p class="mt-3 text-center text-xs text-gray-500">Ingin berjualan? Hubungi admin platform untuk pendaftaran toko mitra.</p>
+    <p class="mt-3 text-center text-sm text-gray-600">
+        Ingin berjualan?
+        <a href="{{ route('register.toko') }}" wire:navigate class="font-semibold text-hijau hover:underline">Daftar sebagai toko mitra</a>
+    </p>
 </div>

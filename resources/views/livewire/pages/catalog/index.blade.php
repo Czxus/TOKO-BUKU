@@ -193,6 +193,13 @@ new #[Layout('layouts.katalog')] class extends Component
 
                         <p class="mt-auto pt-2 font-semibold">Rp {{ number_format($b->harga, 0, ',', '.') }}</p>
 
+                        @if ($b->hasPreview())
+                            <a href="{{ route('buku.pratinjau', $b->id) }}" wire:navigate
+                               class="mt-1 inline-flex h-11 w-full items-center justify-center rounded-lg border border-hijau text-sm font-semibold text-hijau hover:bg-[#E4EEE9]">
+                                Pratinjau e-book
+                            </a>
+                        @endif
+
                         <button type="button" wire:click="tambah({{ $b->id }})" wire:loading.attr="disabled" @disabled($habis)
                                 class="mt-1 inline-flex h-11 w-full items-center justify-center rounded-lg text-sm font-semibold {{ $habis ? 'bg-stone-200 text-stone-500 cursor-not-allowed' : 'bg-hijau text-white hover:bg-hijau-tua' }}">
                             {{ $habis ? 'Stok habis' : 'Tambah ke keranjang' }}

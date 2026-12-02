@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -25,7 +26,25 @@ class Tenant extends Model
             'longitude' => 'decimal:7',
             'pickup_aktif' => 'boolean',
             'bayar_di_tempat_aktif' => 'boolean',
+            'ditinjau_pada' => 'datetime',
         ];
+    }
+
+    /** Pendaftaran baru memakai status `inactive` sampai ditinjau Admin Platform. */
+    public function isPending(): bool
+    {
+        return $this->status === 'inactive';
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->status === 'suspended';
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'ditinjau_oleh');
     }
 
     public function isActive(): bool

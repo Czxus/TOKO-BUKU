@@ -119,7 +119,10 @@
 
         <!-- Pendaftaran tenant (Setuju & Tolak) -->
         <section class="rounded-xl border border-[#E4DED0] bg-white self-start">
-            <h2 class="font-serif text-lg font-semibold px-5 py-4">Pendaftaran toko baru</h2>
+            <div class="flex items-center justify-between px-5 py-4">
+                <h2 class="font-serif text-lg font-semibold">Pendaftaran toko baru</h2>
+                <a href="{{ route('admin.tenants') }}" class="text-xs font-semibold text-hijau hover:underline">Semua toko mitra</a>
+            </div>
             <ul class="divide-y divide-[#E4DED0]">
                 @forelse ($tokoMenunggu as $tenant)
                     <li class="flex items-center gap-2 px-5 py-3">
@@ -128,7 +131,8 @@
                             <p class="truncate text-xs text-gray-600">{{ $tenant->domain_slug }}.tokobuku.com</p>
                         </div>
 
-                        <form action="{{ route('admin.tenants.approve', $tenant->id) }}" method="POST">
+                        <form action="{{ route('admin.tenants.approve', $tenant->id) }}" method="POST"
+                              onsubmit="return confirm('Setujui toko {{ addslashes($tenant->nama_toko) }}?')">
                             @csrf
                             @method('PATCH')
                             <button type="submit" class="rounded-md bg-hijau px-3 py-1.5 text-xs font-semibold text-white hover:bg-hijau-tua">
@@ -136,14 +140,10 @@
                             </button>
                         </form>
 
-                        <form action="{{ route('admin.tenants.reject', $tenant->id) }}" method="POST"
-                              onsubmit="return confirm('Tolak pendaftaran toko {{ addslashes($tenant->nama_toko) }}?')">
-                            @csrf
-                            @method('PATCH')
-                            <button type="submit" class="rounded-md border border-[#A9B5B2] px-3 py-1.5 text-xs font-semibold text-tinta hover:bg-[#F1EDE3]">
-                                Tolak
-                            </button>
-                        </form>
+                        <a href="{{ route('admin.tenants', ['status' => 'menunggu', 'q' => $tenant->domain_slug]) }}"
+                           class="rounded-md border border-[#A9B5B2] px-3 py-1.5 text-xs font-semibold text-tinta hover:bg-[#F1EDE3]">
+                            Tinjau
+                        </a>
                     </li>
                 @empty
                     <li class="px-5 py-6 text-center text-xs text-gray-500">

@@ -1,8 +1,9 @@
 <?php
 
+use App\Http\Controllers\BookController; 
 use App\Http\Controllers\AdminPlatformWorkspaceController;
-use App\Http\Controllers\BookController;
-use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\BookPreviewController;
+use App\Http\Controllers\PaymentController; // <-- TAMBAHKAN IMPORT INI DI BAGIAN ATAS
 use App\Http\Controllers\SellerWorkspaceController;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
@@ -12,6 +13,15 @@ Route::redirect('/', '/login');
 // Katalog publik (FR-CUS-01): lintas toko dan per toko
 Volt::route('katalog', 'pages.catalog.index')->name('katalog');
 Volt::route('store/{slug}', 'pages.catalog.index')->name('toko.katalog');
+
+// Pratinjau e-book (publik): halaman pembaca + penyaji PDF cuplikan
+Volt::route('buku/{id}/pratinjau', 'pages.catalog.preview')
+    ->whereNumber('id')
+    ->name('buku.pratinjau');
+Route::get('buku/{id}/pratinjau/berkas', BookPreviewController::class)
+    ->whereNumber('id')
+    ->middleware('throttle:60,1')
+    ->name('buku.pratinjau.berkas');
 
 // Keranjang pembeli (Modul 8): disimpan di Redis, harga/stok direvalidasi dari database
 Volt::route('keranjang', 'pages.cart.index')
@@ -25,26 +35,32 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/payment/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payment.confirm');
 });
 
-// === RUTE WORKSPACE SELLER (PESANAN & LAPORAN PENJUALAN REAL-TIME) ===
-Route::middleware(['auth'])->prefix('seller')->name('seller.')->group(function () {
-    Route::get('/pesanan', [SellerWorkspaceController::class, 'orders'])->name('orders');
-    Route::patch('/pesanan/{sellerOrder}/status', [SellerWorkspaceController::class, 'updateOrderStatus'])->name('orders.status');
-    Route::get('/laporan-penjualan', [SellerWorkspaceController::class, 'salesReport'])->name('reports');
-});
+// === ADMIN PLATFORM (SUPER ADMIN) ===
+// Otorisasi peran dilakukan di controller (abort_unless isAdminPlatform).
+Route::middleware(['auth'])->prefix('admin')->name('admin.')
+    ->controller(AdminPlatformWorkspaceController::class)
+    ->group(function () {
+        // Toko Mitra: tinjau pendaftaran tenant (setujui / tolak)
+        Route::get('tenants', 'tenants')->name('tenants');
+        Route::patch('tenants/{tenant}/approve', 'approveTenant')->name('tenants.approve');
+        Route::patch('tenants/{tenant}/reject', 'rejectTenant')->name('tenants.reject');
 
-// === RUTE ADMIN PLATFORM (PEMECAHAN DANA & PENGGUNA / SELLER ADMIN) ===
-Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/pemecahan-dana', [AdminPlatformWorkspaceController::class, 'fundSplits'])->name('fund-splits');
-    Route::patch('/pemecahan-dana/{sellerOrder}/selesai', [AdminPlatformWorkspaceController::class, 'settleSplit'])->name('fund-splits.settle');
-    Route::get('/pengguna', [AdminPlatformWorkspaceController::class, 'users'])->name('users');
+        Route::get('users', 'users')->name('users');
+        Route::get('commissions', 'commissions')->name('commissions');
+        Route::post('commissions', 'storeCommission')->name('commissions.store');
+        Route::get('audit-transactions', 'auditTransactions')->name('audit-transactions');
+        Route::get('fund-splits', 'fundSplits')->name('fund-splits');
+        Route::patch('fund-splits/{sellerOrder}/settle', 'settleSplit')->name('fund-splits.settle');
+    });
 
-     // Tambahan fitur: Komisi, Audit Transaksi, Setuju & Tolak Toko
-    Route::get('/komisi', [AdminPlatformWorkspaceController::class, 'commissions'])->name('commissions');
-    Route::post('/komisi', [AdminPlatformWorkspaceController::class, 'storeCommission'])->name('commissions.store');
-    Route::get('/audit-transaksi', [AdminPlatformWorkspaceController::class, 'auditTransactions'])->name('audit-transactions');
-    Route::patch('/tenant/{tenant}/setujui', [AdminPlatformWorkspaceController::class, 'approveTenant'])->name('tenants.approve');
-    Route::patch('/tenant/{tenant}/tolak', [AdminPlatformWorkspaceController::class, 'rejectTenant'])->name('tenants.reject');
-});
+// === WORKSPACE PENJUAL ===
+Route::middleware(['auth'])->prefix('seller')->name('seller.')
+    ->controller(SellerWorkspaceController::class)
+    ->group(function () {
+        Route::get('orders', 'orders')->name('orders');
+        Route::patch('orders/{sellerOrder}/status', 'updateOrderStatus')->name('orders.status');
+        Route::get('reports', 'salesReport')->name('reports');
+    });
 
 Route::view('dashboard', 'dashboard')
     ->middleware(['auth', 'verified'])
@@ -66,5 +82,8 @@ Route::middleware(['auth', 'tenant.context'])->group(function () {
 
         // Rute manajemen buku tenant
         Volt::route('/books', 'pages.seller.books')->name('tenant.books');
+
+        // Pratinjau & e-book: unggah PDF cuplikan dan berkas e-book lengkap
+        Volt::route('/ebooks', 'pages.seller.ebooks')->name('tenant.ebooks');
     });
 });

@@ -8,6 +8,10 @@ Route::middleware('guest')->group(function () {
     Volt::route('register', 'pages.auth.register')
         ->name('register');
 
+    // Pendaftaran calon toko mitra (menunggu persetujuan Admin Platform)
+    Volt::route('register-toko', 'pages.auth.register-toko')
+        ->name('register.toko');
+
     Volt::route('login', 'pages.auth.login')
         ->name('login');
 

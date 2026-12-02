@@ -78,4 +78,8 @@ new #[Layout('layouts.guest')] class extends Component
         Sudah punya akun?
         <a href="{{ route('login') }}" wire:navigate class="font-semibold text-hijau hover:underline">Masuk</a>
     </p>
+    <p class="mt-3 text-center text-sm text-gray-600">
+        Ingin berjualan?
+        <a href="{{ route('register.toko') }}" wire:navigate class="font-semibold text-hijau hover:underline">Daftar sebagai toko mitra</a>
+    </p>
 </div>
