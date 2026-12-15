@@ -21,6 +21,10 @@
                     </div>
                 @endif
 
+                @php
+                    $isPaid = $payment->order?->status_pembayaran === 'dibayar' || $payment->status === 'success';
+                @endphp
+
                 <!-- Status & Info Pesanan -->
                 <div class="mb-6 border-b pb-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -31,7 +35,7 @@
                         </p>
                     </div>
                     <div>
-                        @if ($payment->order?->status_pembayaran === 'lunas' || $payment->status === 'settled')
+                        @if ($isPaid)
                             <span class="px-3 py-1.5 bg-green-100 text-green-800 text-xs font-bold rounded-full uppercase">
                                 ✓ Pembayaran Lunas
                             </span>
@@ -93,7 +97,7 @@
                         &larr; Kembali ke Dashboard
                     </a>
 
-                    @if ($payment->order?->status_pembayaran !== 'lunas' && $payment->status !== 'settled')
+                    @if (! $isPaid)
                         <form action="{{ route('payment.confirm', $payment->id) }}" method="POST">
                             @csrf
                             <button type="submit" class="px-6 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg shadow">

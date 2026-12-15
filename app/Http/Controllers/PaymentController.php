@@ -9,11 +9,11 @@ use App\Models\Scopes\TenantScope;
 use App\Models\SellerOrder;
 use App\Models\SellerOrderItem;
 use App\Modules\Ordering\Services\CartService;
+use App\Services\CommissionService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use App\Services\CommissionService;
 
 class PaymentController extends Controller
 {
@@ -58,11 +58,9 @@ class PaymentController extends Controller
                 }
                 $linesByTenant[$line->tenantId][] = $line;
             }
-                        foreach ($linesByTenant as $tenantId => $tenantLines) {
-                $subtotalBuku = collect($tenantLines)->sum(fn ($line) => $line->lineTotal);
-                $komisiData = app(CommissionService::class)->calculate((int) $tenantId, (int) $subtotalBuku);
 
-                            $subtotalBuku = collect($tenantLines)->sum(fn ($line) => $line->lineTotal);
+            foreach ($linesByTenant as $tenantId => $tenantLines) {
+                $subtotalBuku = collect($tenantLines)->sum(fn ($line) => $line->lineTotal);
                 $komisiData = app(CommissionService::class)->calculate((int) $tenantId, (int) $subtotalBuku);
 
                 $hasPhysical = collect($tenantLines)->contains(fn ($line) => $line->format !== 'ebook');
@@ -71,7 +69,7 @@ class PaymentController extends Controller
                     'order_id' => $order->id,
                     'tenant_id' => $tenantId,
                     'commission_scheme_id' => $komisiData['commission_scheme_id'],
-                    'metode_pemenuhan' => $hasPhysical ? 'kurir' : 'digital',
+                    'metode_pemenuhan' => $hasPhysical ? 'pengiriman' : 'ebook',
                     'subtotal_buku' => $subtotalBuku,
                     'ongkos_kirim' => 0,
                     'komisi_rate_snapshot' => $komisiData['komisi_rate_snapshot'],
@@ -80,14 +78,15 @@ class PaymentController extends Controller
                     'status_pesanan' => 'pending',
                 ]);
 
-                foreach ($tenantLines as $line) {
+               foreach ($tenantLines as $line) {
                     SellerOrderItem::create([
-                        'seller_order_id' => $sellerOrder->id,
-                        'book_id' => $line->bookId,
-                        'judul_snapshot' => $line->title,
-                        'jumlah' => $line->quantity,
-                        'harga_satuan' => $line->unitPrice,
-                    ]);
+                    'seller_order_id' => $sellerOrder->id,
+                    'tenant_id' => $tenantId,
+                    'book_id' => $line->bookId,
+                    'judul_snapshot' => $line->title,
+                    'jumlah' => $line->quantity,
+                    'harga_satuan' => $line->unitPrice,
+                ]);
                 }
             }
 
@@ -108,22 +107,22 @@ class PaymentController extends Controller
         return redirect()->route('payment.show', $payment->id);
     }
 
-    public function confirm(Payment $payment)
+   public function confirm(Payment $payment)
     {
-        if ($payment->status === 'settled' || $payment->order?->status_pembayaran === 'lunas') {
+        if ($payment->status === 'success' || $payment->order?->status_pembayaran === 'dibayar') {
             return back()->with('info', 'Pembayaran ini sudah lunas.');
         }
 
         DB::transaction(function () use ($payment) {
             $payment->update([
-                'status' => 'settled',
+                'status' => 'success',
                 'payment_time' => Carbon::now(),
                 'confirmed_by' => Auth::id(),
             ]);
 
             $order = $payment->order;
             $order->update([
-                'status_pembayaran' => 'lunas',
+                'status_pembayaran' => 'dibayar',
             ]);
 
             foreach ($order->sellerOrders as $sellerOrder) {

@@ -12,6 +12,7 @@ class SellerOrderItem extends Model
 
     protected $fillable = [
         'seller_order_id',
+        'tenant_id',
         'book_id',
         'judul_snapshot',
         'jumlah',
