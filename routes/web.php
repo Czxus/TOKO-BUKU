@@ -7,6 +7,7 @@ use App\Http\Controllers\PaymentController; // <-- TAMBAHKAN IMPORT INI DI BAGIA
 use App\Http\Controllers\SellerWorkspaceController;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
+use App\Http\Controllers\BuyerOrderController;
 
 Route::redirect('/', '/login');
 
@@ -27,6 +28,12 @@ Route::get('buku/{id}/pratinjau/berkas', BookPreviewController::class)
 Volt::route('keranjang', 'pages.cart.index')
     ->middleware('auth')
     ->name('keranjang');
+
+// === PESANAN PEMBELI ===
+Route::middleware(['auth'])->group(function () {
+    Route::get('pesanan', [BuyerOrderController::class, 'index'])->name('buyer.orders');
+    Route::get('pesanan/{order}', [BuyerOrderController::class, 'show'])->name('buyer.orders.show');
+});
 
 // === TAMBAHAN RUTE PEMBAYARAN (MODUL 9) ===
 Route::middleware(['auth'])->group(function () {
