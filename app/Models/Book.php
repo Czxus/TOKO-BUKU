@@ -12,11 +12,8 @@ class Book extends Model
 {
     use BelongsToTenant, HasFactory, SoftDeletes;
 
-    // Disk privat untuk PDF pratinjau; disajikan lewat BookPreviewController, bukan URL langsung.
     public const PREVIEW_DISK = 'local';
 
-    // tenant_id TIDAK mass-assignable: diisi otomatis dari TenantContext (BelongsToTenant).
-    // foto_sampul diisi eksplisit oleh CoverStore, bukan dari input.
     protected $fillable = [
         'category_id',
         'judul',

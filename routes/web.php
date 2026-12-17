@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\BookController; 
+use App\Http\Controllers\BookController;
 use App\Http\Controllers\AdminPlatformWorkspaceController;
 use App\Http\Controllers\BookPreviewController;
 use App\Http\Controllers\PaymentController; // <-- TAMBAHKAN IMPORT INI DI BAGIAN ATAS
@@ -79,7 +79,6 @@ Route::view('profile', 'profile')
 
 require __DIR__.'/auth.php';
 
-// === TAMBAHAN UNTUK MODUL 4: RUTE TENANT DENGAN SCOPED BINDING ===
 Route::middleware(['auth', 'tenant.context'])->group(function () {
     Route::prefix('tenant/{tenant:domain_slug}')->scopeBindings()->group(function () {
         // Contoh rute dashboard tenant
@@ -94,3 +93,6 @@ Route::middleware(['auth', 'tenant.context'])->group(function () {
         Volt::route('/ebooks', 'pages.seller.ebooks')->name('tenant.ebooks');
     });
 });
+Route::view('informasi', 'informasi')
+    ->middleware('auth')
+    ->name('informasi');

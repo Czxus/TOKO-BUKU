@@ -145,7 +145,7 @@ new #[Layout('components.dashboard-layout'), Title('Buku & Stok')] class extends
                     'is_active' => true,
                 ]);
                 $book->foto_sampul = $cover;
-                $book->save(); // tenant_id otomatis dari TenantContext
+                $book->save();
 
                 if ($stok > 0) {
                     app(BookStockService::class)->adjust($book, $stok, 'initial', (string) Str::uuid(), 'stok awal');
@@ -358,6 +358,7 @@ new #[Layout('components.dashboard-layout'), Title('Buku & Stok')] class extends
                     <option value="">Pilih kategori</option>
                     @foreach ($daftarKategori as $k)
                         <option value="{{ $k->id }}" wire:key="kat-{{ $k->id }}">{{ $k->nama_kategori }}</option>
+                        
                     @endforeach
                 </select>
                 @error('categoryId') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
